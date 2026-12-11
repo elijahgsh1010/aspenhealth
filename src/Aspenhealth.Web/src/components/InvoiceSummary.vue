@@ -1,14 +1,23 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { chasTierLabels, schemeLabels, visitTypeLabels, type Invoice } from '@/api/types'
 import { money } from '@/billing/format'
 
-defineProps<{ invoice: Invoice }>()
+const props = defineProps<{ invoice: Invoice }>()
+
+const vaccinationOnly = computed(
+  () =>
+    props.invoice.invoiceLineItem.length > 0 &&
+    props.invoice.invoiceLineItem.every((line) => line.lineType === 'Vaccination'),
+)
 </script>
 
 <template>
   <div class="invoice">
     <p class="tags">
-      <span class="tag">{{ visitTypeLabels[invoice.visitType] }}</span>
+      <span class="tag">
+        {{ vaccinationOnly ? 'Vaccination only' : visitTypeLabels[invoice.visitType] }}
+      </span>
       <span class="tag">{{ chasTierLabels[invoice.chasTier] }}</span>
       <span class="tag">Applied: {{ schemeLabels[invoice.appliedScheme] }}</span>
     </p>
@@ -23,7 +32,13 @@ defineProps<{ invoice: Invoice }>()
       </thead>
       <tbody>
         <tr v-for="(line, index) in invoice.invoiceLineItem" :key="index">
-          <td>{{ line.description ?? line.code }}</td>
+          <td>
+            {{ line.description ?? line.code }}
+            <small v-if="line.discount || line.gstAbsorbed">
+              Vaccine subsidy −{{ money((line.discount ?? 0) + (line.gstAbsorbed ?? 0)) }} incl. GST
+            </small>
+            <small v-if="line.subsidyNote">{{ line.subsidyNote }}</small>
+          </td>
           <td>{{ line.quantity }}</td>
           <td>{{ money(line.lineTotal) }}</td>
         </tr>
@@ -98,6 +113,11 @@ th:first-child,
 td:first-child {
   text-align: left;
   padding-left: 0;
+}
+
+td small {
+  display: block;
+  color: var(--muted);
 }
 
 dl div {

@@ -1,6 +1,7 @@
 using Aspenhealth.Application.Billing;
 using Aspenhealth.Application.Contract.Billing;
 using Aspenhealth.Application.Contract.Visits;
+using Aspenhealth.Core.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Aspenhealth.Controllers;

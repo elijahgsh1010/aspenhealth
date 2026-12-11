@@ -62,6 +62,8 @@ public class InvoiceLineItemDto
 
     public decimal? Price { get; set; }
     public decimal? Discount { get; set; }
+    public decimal? GstAbsorbed { get; set; }
+    public string? SubsidyNote { get; set; }
     public decimal Quantity { get; set; }
 
     public decimal? LineTotal

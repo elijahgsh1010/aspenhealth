@@ -1,4 +1,4 @@
-import type { CreateVisit, Drug, Invoice, MedicalCondition } from './types'
+import type { CreateVisit, Drug, Invoice, MedicalCondition, Vaccine } from './types'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init)
@@ -11,6 +11,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const getConditions = () => request<MedicalCondition[]>('/api/medical/conditions')
 
 export const getDrugs = () => request<Drug[]>('/api/medical/drugs')
+
+export const getVaccines = () => request<Vaccine[]>('/api/medical/vaccinations')
 
 export const calculateBill = (visit: CreateVisit) =>
   request<Invoice>('/api/billing/calculate', {

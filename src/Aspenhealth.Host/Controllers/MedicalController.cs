@@ -26,4 +26,10 @@ public class MedicalController : ControllerBase
     {
         return _medicalAppService.GetAllDrugs();
     }
+
+    [HttpGet("vaccinations")]
+    public Task<List<VaccinationDto>> GetVaccinations()
+    {
+        return _medicalAppService.GetAllVaccinations();
+    }
 }

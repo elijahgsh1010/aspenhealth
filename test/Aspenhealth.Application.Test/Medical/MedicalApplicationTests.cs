@@ -1,4 +1,5 @@
 using Aspenhealth.Application.Medical;
+using Aspenhealth.Domain.Shared;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -20,8 +21,6 @@ public class MedicalApplicationTest : IClassFixture<DbFixture>
     [Fact]
     public async Task Should_Get_All_Medical_Condition()
     {
-        // arrange
-        
         // act
         var result = await _medicalAppService.GetAllMedicalCondition();
 
@@ -37,5 +36,24 @@ public class MedicalApplicationTest : IClassFixture<DbFixture>
 
         // assert
         result.Count.ShouldBe(298);
+    }
+
+    [Fact]
+    public async Task Should_Get_All_Vaccinations()
+    {
+        // act
+        var result = await _medicalAppService.GetAllVaccinations();
+
+        // assert
+        result.Count.ShouldBe(11);
+        var shingles = result.Single(x => x.Name.Contains("RHZV"));
+        shingles.HsgCap.ShouldBeNull();
+        shingles.MerdekaBlueOrangeCap.ShouldBe(75m);
+        shingles.FromAge.ShouldBe(60);
+
+        var hpv = result.Single(x => x.Name.Contains("HPV2"));
+        hpv.Gender.ShouldBe(Gender.Female);
+        hpv.ToAge.ShouldBe(26);
+        hpv.NeedsConfirmation.ShouldBeFalse();
     }
 }

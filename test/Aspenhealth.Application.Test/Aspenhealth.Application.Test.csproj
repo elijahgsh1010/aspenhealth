@@ -32,7 +32,7 @@
 
     <ItemGroup>
       <!-- Link the files the Host serves, so tests cannot pass against different data. -->
-      <Content Include="..\..\src\Aspenhealth.Host\wwwroot\GPS_favourites.csv;..\..\src\Aspenhealth.Host\wwwroot\sg-clinic-drug-prices.csv">
+      <Content Include="..\..\src\Aspenhealth.Host\wwwroot\GPS_favourites.csv;..\..\src\Aspenhealth.Host\wwwroot\sg-clinic-drug-prices.csv;..\..\src\Aspenhealth.Host\wwwroot\vaccination.csv">
         <Link>wwwroot\%(Filename)%(Extension)</Link>
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </Content>

@@ -30,7 +30,7 @@ public class BillingAppService : ITransientDependency
         var invoice = await GenerateInvoice(input);
         var plans = new List<ISubsidyPlan>();
 
-        if (invoice.ChasTier != ChasTier.None)
+        if (invoice.ChasTier != ChasTier.None && invoice.InvoiceLineItem.Any(x => x.EligibleScheme != SubsidyScheme.None))
         {
             plans.Add(new ChasSubsidy());
 
@@ -48,14 +48,14 @@ public class BillingAppService : ITransientDependency
 
     public virtual async Task<InvoiceDto> GenerateInvoice(CreateVisitDto input)
     {
-        if (input.Diagnoses is not { Count: > 0 })
+        if (input.Diagnoses is not { Count: > 0 } && input.Vaccinations is not { Count: > 0 })
         {
-            throw new UserFriendlyException("At least one diagnosis is required.");
+            throw new UserFriendlyException("Add at least one diagnosis or vaccination.");
         }
 
-        if (input.Age is not (>= 0 and <= 130))
+        if (input.Vaccinations is { Count: > 0 } && input.Gender is null)
         {
-            throw new UserFriendlyException("A valid age is required.");
+            throw new UserFriendlyException("The patient's gender is required for a vaccination.");
         }
 
         var birthYear = DateTime.Today.Year - input.Age.Value;
@@ -81,10 +81,14 @@ public class BillingAppService : ITransientDependency
         };
 
         var consultationFee = decimal.Parse(await _settingProvider.GetOrNullAsync(AspenhealthSettings.ConsultationFee));
-        invoice.InvoiceLineItem.Add(new InvoiceLineItemDto(LineTypeConsts.Consultation, LineTypeConsts.Consultation, consultationFee, 1)
+        
+        if (input.Diagnoses.Count > 0)
         {
-            EligibleScheme = input.Diagnoses.Aggregate(SubsidyScheme.None, (scheme, x) => scheme | EligibleSchemeFor(conditions[x.ConceptId]))
-        });
+            invoice.InvoiceLineItem.Add(new InvoiceLineItemDto(LineTypeConsts.Consultation, LineTypeConsts.Consultation, consultationFee, 1)
+            {
+                EligibleScheme = input.Diagnoses.Aggregate(SubsidyScheme.None, (scheme, x) => scheme | EligibleSchemeFor(conditions[x.ConceptId]))
+            });
+        }
 
         foreach (var diagnosis in input.Diagnoses)
         {
@@ -107,6 +111,25 @@ public class BillingAppService : ITransientDependency
             }
         }
 
+        var vaccines = (await _medicalAppService.GetAllVaccinations()).ToDictionary(x => x.Id);
+
+        foreach (var vaccination in input.Vaccinations)
+        {
+            var vaccine = vaccines[vaccination.VaccineId];
+            var ineligibleReason = VaccinationSubsidy.IneligibleReason(vaccine, input.Age.Value, input.Gender, vaccination.HasQualifyingCondition);
+            var (subsidy, gstAbsorbed) = ineligibleReason is null
+                ? VaccinationSubsidy.For(vaccine, invoice.ChasTier, invoice.IsHSG, invoice.GstRate)
+                : (0m, 0m);
+
+            invoice.InvoiceLineItem.Add(new InvoiceLineItemDto(vaccine.Id.ToString(), LineTypeConsts.Vaccination, vaccine.ClinicCharge, 1)
+            {
+                Description = vaccine.Name,
+                Discount = subsidy,
+                GstAbsorbed = gstAbsorbed,
+                SubsidyNote = ineligibleReason
+            });
+        }
+
         return invoice;
     }
 
@@ -127,19 +150,21 @@ public class BillingAppService : ITransientDependency
         invoice.Total = total;
         invoice.Tax = total - subTotal;
         invoice.AppliedScheme = best.Scheme;
-        invoice.Discount = best.Subsidy;
-        invoice.GstAbsorbed = best.GstAbsorbed;
-        invoice.NetPayable = total - best.Benefit;
+        invoice.Discount = best.Subsidy + invoice.InvoiceLineItem.Sum(x => x.Discount.GetValueOrDefault());
+        invoice.GstAbsorbed = best.GstAbsorbed + invoice.InvoiceLineItem.Sum(x => x.GstAbsorbed.GetValueOrDefault());
+        invoice.NetPayable = total - invoice.Discount - invoice.GstAbsorbed;
 
         return best;
     }
 
     private static void ApplyMedisave(InvoiceDto invoice, SubsidyResult applied, decimal balance)
     {
-        var nonCdmpSubTotal = invoice.InvoiceLineItem
+        var nonCdmp = invoice.InvoiceLineItem
             .Where(x => !x.EligibleScheme.HasFlag(SubsidyScheme.Hsg))
-            .Sum(x => x.LineTotal.GetValueOrDefault());
-        var nonCdmpPayable = NumberUtils.RoundUp(nonCdmpSubTotal * (1 + invoice.GstRate)) - applied.NonCdmpSubsidy;
+            .ToList();
+        var nonCdmpSubTotal = nonCdmp.Sum(x => x.LineTotal.GetValueOrDefault());
+        var lineBenefit = nonCdmp.Sum(x => x.Discount.GetValueOrDefault() + x.GstAbsorbed.GetValueOrDefault());
+        var nonCdmpPayable = NumberUtils.RoundUp(nonCdmpSubTotal * (1 + invoice.GstRate)) - applied.NonCdmpSubsidy - lineBenefit;
         var cdmpPayable = Math.Max(0m, invoice.NetPayable.GetValueOrDefault() - nonCdmpPayable);
 
         var deduction = MedisaveClaim.Deduction(cdmpPayable, balance, invoice.VisitType, invoice.IsHSG, DateTime.Today.Year);

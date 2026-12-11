@@ -4,7 +4,7 @@ using Aspenhealth.Domain.Shared;
 
 namespace Aspenhealth.Application.Contract.Visits;
 
-public class CreateVisitDto 
+public class CreateVisitDto
 {
     public ChasCardTier ChasCardTier { get; set; }
     
@@ -12,12 +12,14 @@ public class CreateVisitDto
     [Range(0, 130)]
     public int? Age { get; set; }
 
+    public Gender? Gender { get; set; }
+
     [Range(0, 1_000_000)]
     public decimal MedisaveBalance { get; set; }
     
-    [Required]
-    [MinLength(1, ErrorMessage = "At least one diagnosis is required.")]
     public List<CreateDiagnosisDto> Diagnoses { get; set; } = new List<CreateDiagnosisDto>();
+
+    public List<CreateVaccinationDto> Vaccinations { get; set; } = new List<CreateVaccinationDto>();
     
     public bool IsHsg { get; set; }
 }

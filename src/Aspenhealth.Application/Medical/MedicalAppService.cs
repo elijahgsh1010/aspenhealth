@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aspenhealth.Application.Contract;
 using Aspenhealth.Application.Contract.Conditions;
+using Aspenhealth.Domain.Shared;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.VisualBasic.FileIO;
 
@@ -33,7 +34,6 @@ public class MedicalAppService : ITransientDependency
         };
         parser.SetDelimiters(",");
 
-        // Skip header row
         if (!parser.EndOfData)
         {
             parser.ReadFields();
@@ -62,6 +62,65 @@ public class MedicalAppService : ITransientDependency
         return drugs;
     }
 
+    public virtual async Task<List<VaccinationDto>> GetAllVaccinations()
+    {
+        string fullPath = Path.Combine(_env.WebRootPath, "vaccination.csv");
+
+        if (!File.Exists(fullPath))
+        {
+            throw new FileNotFoundException($"CSV file not found at: {fullPath}");
+        }
+
+        var vaccines = new List<VaccinationDto>();
+
+        using var parser = new TextFieldParser(fullPath)
+        {
+            TextFieldType = FieldType.Delimited,
+            HasFieldsEnclosedInQuotes = true
+        };
+        parser.SetDelimiters(",");
+
+        if (!parser.EndOfData)
+        {
+            parser.ReadFields();
+        }
+
+        while (!parser.EndOfData)
+        {
+            var lineNumber = parser.LineNumber;
+            string[]? fields = parser.ReadFields();
+
+            if (fields == null || fields.Length < 12)
+            {
+                throw new InvalidDataException($"{fullPath} line {lineNumber}: expected 12 columns.");
+            }
+
+            vaccines.Add(new VaccinationDto
+            {
+                Id = int.Parse(fields[0].Trim(), CultureInfo.InvariantCulture),
+                Name = fields[1].Trim(),
+                EligibilityNote = fields[2].Trim(),
+                HsgCap = Cap(fields[3]),
+                PioneerCap = Cap(fields[4]),
+                MerdekaBlueOrangeCap = Cap(fields[5]),
+                GreenNonChasCap = Cap(fields[6]),
+                ClinicCharge = decimal.Parse(fields[7].Trim(), CultureInfo.InvariantCulture),
+                Gender = string.IsNullOrWhiteSpace(fields[8]) ? null : Enum.Parse<Gender>(fields[8].Trim()),
+                FromAge = Age(fields[9]),
+                ToAge = Age(fields[10]),
+                NeedsConfirmation = fields[11].Trim().Equals("Yes", StringComparison.OrdinalIgnoreCase)
+            });
+        }
+
+        return vaccines;
+
+        static int? Age(string field) =>
+            string.IsNullOrWhiteSpace(field) ? null : int.Parse(field.Trim(), CultureInfo.InvariantCulture);
+
+        static decimal? Cap(string field) =>
+            field.Trim() == "N.A." ? null : decimal.Parse(field.Trim(), CultureInfo.InvariantCulture);
+    }
+
     public virtual async Task<List<MedicalConditionDto>> GetAllMedicalCondition()
     {
         string fullPath = Path.Combine(_env.WebRootPath, "GPS_favourites.csv");
@@ -80,7 +139,6 @@ public class MedicalAppService : ITransientDependency
         };
         parser.SetDelimiters(",");
 
-        // Skip header row
         if (!parser.EndOfData)
         {
             parser.ReadFields();
@@ -91,7 +149,6 @@ public class MedicalAppService : ITransientDependency
             var lineNumber = parser.LineNumber;
             string[]? fields = parser.ReadFields();
 
-            // A skipped row would be billed as an unknown condition, so a bad file must fail loudly.
             if (fields == null || fields.Length < 5)
             {
                 throw new InvalidDataException($"{fullPath} line {lineNumber}: expected 5 columns.");

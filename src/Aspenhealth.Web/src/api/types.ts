@@ -8,6 +8,8 @@ export const ChasCardTier = {
 } as const
 export type ChasCardTier = (typeof ChasCardTier)[keyof typeof ChasCardTier]
 
+export const Gender = { Female: 1, Male: 2 } as const
+
 export const DiagnosisType = { Acute: 1, Chronic: 2 } as const
 
 export const chasTierLabels: Record<number, string> = {
@@ -29,7 +31,7 @@ export const visitTypeLabels: Record<number, string> = {
 }
 
 export const schemeLabels: Record<number, string> = {
-  0: 'No subsidy',
+  0: 'No CHAS or HSG subsidy',
   1: 'CHAS',
   2: 'Healthier SG Chronic Tier',
 }
@@ -51,8 +53,19 @@ export interface Drug {
   quantity: number
 }
 
+export interface Vaccine {
+  id: number
+  name: string
+  eligibilityNote: string
+  clinicCharge: number
+  gender: number | null
+  fromAge: number | null
+  needsConfirmation: boolean
+}
+
 export interface CreateVisit {
   age: number
+  gender?: number
   chasCardTier: ChasCardTier
   isHsg: boolean
   medisaveBalance: number
@@ -62,6 +75,7 @@ export interface CreateVisit {
     hasComplication: boolean
     prescriptions: { drugId: number }[]
   }[]
+  vaccinations: { vaccineId: number; hasQualifyingCondition: boolean }[]
 }
 
 export interface InvoiceLine {
@@ -71,6 +85,10 @@ export interface InvoiceLine {
   price: number
   quantity: number
   lineTotal: number
+  // Set on lines with their own subsidy (vaccines). Visit subsidies are only on the invoice totals.
+  discount: number | null
+  gstAbsorbed: number | null
+  subsidyNote?: string | null
 }
 
 export interface Invoice {

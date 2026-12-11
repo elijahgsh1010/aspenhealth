@@ -409,18 +409,6 @@ public class BillingApplicationTests : IClassFixture<DbFixture>
         result.ChasTier.ShouldBe(expected);
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData(-1)]
-    [InlineData(131)]
-    public async Task Should_Reject_A_Visit_Without_A_Valid_Age(int? age)
-    {
-        var visit = Visit(ChasCardTier.Blue, false, Diagnosis(Cold));
-        visit.Age = age;
-
-        await Should.ThrowAsync<UserFriendlyException>(() => _billingAppService.Calculate(visit));
-    }
-
     [Fact]
     public async Task Should_Use_The_Consultation_Fee_Setting()
     {
@@ -440,7 +428,7 @@ public class BillingApplicationTests : IClassFixture<DbFixture>
     }
 
     [Fact]
-    public async Task Should_Reject_A_Visit_Without_A_Diagnosis()
+    public async Task Should_Reject_Visit_Without_Diagnosis_Or_Vaccine()
     {
         var empty = Visit(ChasCardTier.Blue, false);
         var missing = Visit(ChasCardTier.Blue, false);

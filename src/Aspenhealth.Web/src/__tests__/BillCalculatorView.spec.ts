@@ -19,6 +19,15 @@ const tablet = {
   unitPrice: 0.35,
   quantity: 30,
 }
+const flu = {
+  id: 4,
+  name: 'Influenza',
+  eligibilityNote: '65-year-old and above',
+  clinicCharge: 45,
+  gender: null,
+  fromAge: 65,
+  needsConfirmation: true,
+}
 const invoice = {
   chasTier: 3,
   visitType: 2,
@@ -42,7 +51,9 @@ function stubApi() {
       ? [hypertension]
       : url.endsWith('drugs')
         ? [tablet]
-        : invoice
+        : url.endsWith('vaccinations')
+          ? [flu]
+          : invoice
     return new Response(JSON.stringify(body))
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -54,7 +65,7 @@ async function fillAndCalculate() {
   await flushPromises()
 
   await wrapper.get('[name=age]').setValue('45')
-  await wrapper.getComponent(VSelect).setValue(3)
+  await wrapper.findAllComponents(VSelect)[1]!.setValue(3)
   await wrapper.get('[name=hsg]').setValue(true)
   await wrapper.get('[name=medisave]').setValue('10')
   // The diagnosis picker comes first on the page until a diagnosis adds its own medication picker.
@@ -89,9 +100,74 @@ describe('BillCalculatorView', () => {
           prescriptions: [{ drugId: 11 }],
         },
       ],
+      vaccinations: [],
     })
     expect(wrapper.get('[data-testid=net-payable]').text()).toBe('$15.43')
     expect(wrapper.get('[data-testid=cash]').text()).toBe('$5.43')
+  })
+
+  it('sends the chosen vaccine and clears the old bill', async () => {
+    const fetchMock = stubApi()
+    const wrapper = await fillAndCalculate()
+    await wrapper.findAllComponents(VSelect)[0]!.setValue(1)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    await wrapper.findAllComponents(VAutocomplete).at(-1)!.setValue(flu)
+    expect(wrapper.find('[data-testid=net-payable]').exists()).toBe(false)
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    const [, init] = fetchMock.mock.calls.at(-1)!
+    expect(JSON.parse(init!.body as string)).toMatchObject({
+      gender: 1,
+      vaccinations: [{ vaccineId: 4, hasQualifyingCondition: false }],
+    })
+  })
+
+  it('calculates a vaccine without a diagnosis', async () => {
+    const fetchMock = stubApi()
+    const wrapper = mount(BillCalculatorView, { global: { plugins: [vuetify] } })
+    await flushPromises()
+    const button = wrapper.get('button[type=submit]')
+    expect(button.attributes('disabled')).toBeDefined()
+
+    await wrapper.get('[name=age]').setValue('45')
+    await wrapper.findAllComponents(VAutocomplete).at(-1)!.setValue(flu)
+    // A vaccine cannot be billed until the gender is known.
+    expect(button.attributes('disabled')).toBeDefined()
+    await wrapper.findAllComponents(VSelect)[0]!.setValue(2)
+    expect(button.attributes('disabled')).toBeUndefined()
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    const [url, init] = fetchMock.mock.calls.at(-1)!
+    expect(url).toBe('/api/billing/calculate')
+    expect(JSON.parse(init!.body as string).diagnoses).toEqual([])
+  })
+
+  it('asks about a condition only when age does not settle it', async () => {
+    const fetchMock = stubApi()
+    const wrapper = mount(BillCalculatorView, { global: { plugins: [vuetify] } })
+    await flushPromises()
+    await wrapper.get('[name=age]').setValue('45')
+    await wrapper.findAllComponents(VSelect)[0]!.setValue(2)
+    await wrapper.findAllComponents(VAutocomplete).at(-1)!.setValue(flu)
+
+    await wrapper.get('[name=condition]').setValue(true)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    const [, init] = fetchMock.mock.calls.at(-1)!
+    expect(JSON.parse(init!.body as string).vaccinations).toEqual([
+      { vaccineId: 4, hasQualifyingCondition: true },
+    ])
+
+    await wrapper.get('[name=age]').setValue('70')
+    expect(wrapper.find('[name=condition]').exists()).toBe(false)
+
+    await wrapper.get('[name=age]').setValue('45')
+    expect(wrapper.find('[name=condition]').exists()).toBe(true)
   })
 
   it('clears the bill when an input changes', async () => {

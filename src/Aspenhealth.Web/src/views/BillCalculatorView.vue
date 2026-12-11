@@ -1,30 +1,38 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, useId, watch } from 'vue'
-import { calculateBill, getConditions, getDrugs } from '@/api/client'
+import { calculateBill, getConditions, getDrugs, getVaccines } from '@/api/client'
 import {
   ChasCardTier,
   DiagnosisType,
+  Gender,
   type CreateVisit,
   type Drug,
   type Invoice,
   type MedicalCondition,
+  type Vaccine,
 } from '@/api/types'
 import DiagnosisCard, { type Diagnosis } from '@/components/DiagnosisCard.vue'
 import InvoiceSummary from '@/components/InvoiceSummary.vue'
 import SearchPicker from '@/components/SearchPicker.vue'
+import VaccinationList, { type SelectedVaccine } from '@/components/VaccinationList.vue'
 
 const patient = reactive({
   age: '' as number | '',
+  gender: null as number | null,
   chasCardTier: ChasCardTier.None as ChasCardTier,
   isHsg: false,
   medisaveBalance: '' as number | '',
 })
 const diagnoses = ref<Diagnosis[]>([])
+const vaccinations = ref<SelectedVaccine[]>([])
 const chasId = useId()
 const chasOptions = Object.entries(ChasCardTier).map(([title, value]) => ({ title, value }))
+const genderId = useId()
+const genderOptions = Object.entries(Gender).map(([title, value]) => ({ title, value }))
 
 const conditions = ref<MedicalCondition[]>([])
 const drugs = ref<Drug[]>([])
+const vaccines = ref<Vaccine[]>([])
 const invoice = ref<Invoice>()
 const error = ref('')
 const busy = ref(false)
@@ -37,16 +45,21 @@ const availableConditions = computed(() =>
 
 onMounted(async () => {
   try {
-    ;[conditions.value, drugs.value] = await Promise.all([getConditions(), getDrugs()])
+    ;[conditions.value, drugs.value, vaccines.value] = await Promise.all([
+      getConditions(),
+      getDrugs(),
+      getVaccines(),
+    ])
   } catch {
-    error.value = 'Could not load conditions and drugs. Check that the API is running, then reload.'
+    error.value =
+      'Could not load conditions, drugs and vaccines. Check that the API is running, then reload.'
   }
 })
 
 // A bill on screen must always match the inputs next to it.
 let version = 0
 watch(
-  [patient, diagnoses],
+  [patient, diagnoses, vaccinations],
   () => {
     version++
     invoice.value = undefined
@@ -55,16 +68,21 @@ watch(
   { deep: true },
 )
 
+const hasItems = computed(() => diagnoses.value.length > 0 || vaccinations.value.length > 0)
+
+const needsGender = computed(() => vaccinations.value.length > 0 && !patient.gender)
+
 const addDiagnosis = (condition: MedicalCondition) =>
   diagnoses.value.push({ condition, hasComplication: false, drugs: [] })
 
 const conditionTitle = (c: MedicalCondition) => `${c.usPreferredTerm}${c.isCDMP ? ' (CDMP)' : ''}`
 
 async function submit() {
-  if (patient.age === '' || diagnoses.value.length === 0) return
+  if (patient.age === '' || !hasItems.value || needsGender.value) return
 
   const visit: CreateVisit = {
     age: patient.age,
+    gender: patient.gender ?? undefined,
     chasCardTier: patient.chasCardTier,
     isHsg: patient.isHsg,
     medisaveBalance: patient.medisaveBalance || 0,
@@ -73,6 +91,10 @@ async function submit() {
       diagnosisType: d.condition.type === 'Chronic' ? DiagnosisType.Chronic : DiagnosisType.Acute,
       hasComplication: d.hasComplication,
       prescriptions: d.drugs.map((drug) => ({ drugId: drug.id })),
+    })),
+    vaccinations: vaccinations.value.map((v) => ({
+      vaccineId: v.vaccine.id,
+      hasQualifyingCondition: v.hasQualifyingCondition,
     })),
   }
 
@@ -108,6 +130,15 @@ async function submit() {
               required
             />
           </label>
+          <div class="field">
+            <label :for="genderId">Gender</label>
+            <v-select
+              :id="genderId"
+              v-model="patient.gender"
+              :items="genderOptions"
+              placeholder="Select"
+            />
+          </div>
           <div class="field">
             <label :for="chasId">Card</label>
             <v-select :id="chasId" v-model="patient.chasCardTier" :items="chasOptions" />
@@ -150,14 +181,27 @@ async function submit() {
           @pick="addDiagnosis"
         />
       </section>
+
+      <section class="panel">
+        <h2>Vaccination</h2>
+        <VaccinationList
+          v-model="vaccinations"
+          :vaccines="vaccines"
+          :age="patient.age"
+          :gender="patient.gender"
+        />
+      </section>
     </div>
 
     <aside class="panel summary" aria-live="polite">
       <h2>Bill</h2>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <InvoiceSummary v-if="invoice" :invoice="invoice" />
-      <p v-else class="hint">Enter the patient, add at least one diagnosis, then calculate.</p>
-      <button type="submit" class="primary" :disabled="busy || diagnoses.length === 0">
+      <p v-else class="hint">
+        Enter the patient, add a diagnosis or a vaccination, then calculate.
+      </p>
+      <p v-if="needsGender" class="hint">Choose the patient's gender to bill a vaccination.</p>
+      <button type="submit" class="primary" :disabled="busy || !hasItems || needsGender">
         {{ busy ? 'Calculating…' : 'Calculate bill' }}
       </button>
     </aside>

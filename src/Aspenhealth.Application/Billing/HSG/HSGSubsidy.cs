@@ -34,7 +34,6 @@ public class HSGSubsidy : ISubsidyPlan
             .Where(x => x.LineType == LineTypeConsts.MAFDrug)
             .Sum(x => x.LineTotal.GetValueOrDefault());
 
-        // The percentages are for CDMP drugs. Acute drugs, listed or not, share the dollar cap.
         decimal acuteSubTotal = acute.Sum(x => x.LineTotal.GetValueOrDefault());
         decimal otherSubTotal = acuteSubTotal + cdmp
             .Where(x => x.LineType != LineTypeConsts.SDLDrug && x.LineType != LineTypeConsts.MAFDrug)
@@ -43,7 +42,6 @@ public class HSGSubsidy : ISubsidyPlan
         decimal sdlSubsidy = NumberUtils.RoundUp(sdlSubTotal * subsidyRate.Sdl);
         decimal mafSubsidy = NumberUtils.RoundUp(mafSubTotal * subsidyRate.Maf);
 
-        // GST is absorbed on the whole price of subsidised listed drugs, rounded once as on the MOH sample bill.
         decimal absorbedSubTotal = sdlSubTotal + (subsidyRate.Maf > 0m ? mafSubTotal : 0m);
         decimal gstAbsorbed = NumberUtils.RoundUp(absorbedSubTotal * invoice.GstRate);
 
@@ -51,7 +49,6 @@ public class HSGSubsidy : ISubsidyPlan
         decimal visitCap = invoice.VisitType == VisitType.Complex ? subsidyRate.Complex : subsidyRate.Simple;
         decimal otherSubsidy = Math.Min(otherGross, visitCap);
 
-        // As in the CHAS plan, the dollar subsidy goes to the acute lines first. MediSave needs that split.
         decimal acuteSubsidy = Math.Min(NumberUtils.RoundUp(acuteSubTotal * (1 + invoice.GstRate)), otherSubsidy);
 
         return new SubsidyResult(SubsidyScheme.Hsg, sdlSubsidy + mafSubsidy + otherSubsidy, gstAbsorbed, acuteSubsidy);
