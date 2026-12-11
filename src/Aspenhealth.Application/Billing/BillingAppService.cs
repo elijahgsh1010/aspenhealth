@@ -15,8 +15,6 @@ namespace Aspenhealth.Application.Billing;
 
 public class BillingAppService : ITransientDependency
 {
-    private const decimal ConsultationFee = 22m;
-
     // by right appservice should not be injected into another app service.
     private readonly MedicalAppService _medicalAppService;
     private readonly ISettingProvider _settingProvider;
@@ -82,7 +80,8 @@ public class BillingAppService : ITransientDependency
             _ => VisitType.Complex
         };
 
-        invoice.InvoiceLineItem.Add(new InvoiceLineItemDto(LineTypeConsts.Consultation, LineTypeConsts.Consultation, ConsultationFee, 1)
+        var consultationFee = decimal.Parse(await _settingProvider.GetOrNullAsync(AspenhealthSettings.ConsultationFee));
+        invoice.InvoiceLineItem.Add(new InvoiceLineItemDto(LineTypeConsts.Consultation, LineTypeConsts.Consultation, consultationFee, 1)
         {
             EligibleScheme = input.Diagnoses.Aggregate(SubsidyScheme.None, (scheme, x) => scheme | EligibleSchemeFor(conditions[x.ConceptId]))
         });

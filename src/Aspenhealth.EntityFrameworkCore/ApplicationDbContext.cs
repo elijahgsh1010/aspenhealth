@@ -21,10 +21,6 @@ public class ApplicationDbContext : IdentityDbContext<AppUser>, IEfCoreDbContext
     public virtual DbSet<AppUser> AppUsers { get; set; }
     public virtual DbSet<Sample> Samples { get; set; }
     public virtual DbSet<Setting> Settings { get; set; }
-    public virtual DbSet<Invoice> Invoices { get; set; }
-    public virtual DbSet<InvoiceLineItem> InvoiceLineItems { get; set; }
-    public virtual DbSet<Drug> Drugs { get; set; }
-    public virtual DbSet<Prescription> Prescriptions { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -38,31 +34,11 @@ public class ApplicationDbContext : IdentityDbContext<AppUser>, IEfCoreDbContext
         {
         });
         
-        modelBuilder.Entity<Drug>(b =>
-        {
-        });
-        
-        modelBuilder.Entity<Diagnosis>(b =>
-        {
-            b.ConfigureExtraProperties();
-        });
-        
-        modelBuilder.Entity<Prescription>(b =>
-        {
-            b.ConfigureExtraProperties();
-        });
-        
         modelBuilder.Entity<Setting>(b =>
         {
             b.HasIndex(x => new { x.Name, x.ProviderName, x.ProviderKey }).IsUnique();
         });
         
-        modelBuilder.Entity<Invoice>(b =>
-        {
-            b.ConfigureExtraProperties();
-            b.TryConfigureConcurrencyStamp();
-        });
-
         modelBuilder.UseOpenIddict();
     }
     
