@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
+      <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
+      <PackageReference Include="Microsoft.Extensions.Identity.Core" Version="10.0.15" />
+      <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+      <PackageReference Include="Shouldly" Version="4.2.1" />
+      <PackageReference Include="xunit" Version="2.9.2" />
+      <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
+        <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        <PrivateAssets>all</PrivateAssets>
+      </PackageReference>
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\..\src\Aspenhealth.Application\Aspenhealth.Application.csproj" />
+      <ProjectReference Include="..\..\src\Aspenhealth.Core\Aspenhealth.Core.csproj" />
+      <ProjectReference Include="..\..\src\Aspenhealth.EntityFrameworkCore\Aspenhealth.EntityFrameworkCore.csproj" />
+      <ProjectReference Include="..\..\src\Aspenhealth.Host\Aspenhealth.Host.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <None Remove="wwwroot\GPS_favourites.csv" />
+      <Content Include="wwwroot\GPS_favourites.csv">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </Content>
+      <None Remove="wwwroot\sg-clinic-drug-prices.csv" />
+      <Content Include="wwwroot\sg-clinic-drug-prices.csv">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </Content>
+    </ItemGroup>
+
+</Project>

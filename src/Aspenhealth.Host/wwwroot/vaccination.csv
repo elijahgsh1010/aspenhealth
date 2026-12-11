@@ -1,0 +1,12 @@
+Vaccine,Eligibility note,Healthier SG enrolee at enrolled clinic (SGD),PG (SGD),MG / CHAS Blue / CHAS Orange (SGD),CHAS Green / Non-CHAS (SGD)
+Hepatitis B (HepB) - Regular dose,"Adults without immunity, past infection, or previous vaccination",0,9,19,38
+Hepatitis B (HepB) - Renal dose,"Adults with renal insufficiency without immunity, past infection, or previous vaccination",0,12,24,47
+Human papillomavirus (HPV2),18 to 26-year-old females,N.A.,N.A.,23,45
+Influenza (NF) (trivalent or quadrivalent),65-year-old and above; or 18 to 64-year-old with certain medical condition,0,9,18,35
+"Measles, mumps and rubella (MMR)",,0,9,19,38
+Pneumococcal conjugate (PCV13),65-year-old and above; or 18 to 64-year-old with certain medical condition,0,16,31,63
+Pneumococcal conjugate (PCV20),65-year-old and above; or 18 to 64-year-old with certain medical condition,0,17,34,68
+Pneumococcal polysaccharide (PPSV23),65-year-old and above; or 18 to 64-year-old with certain medical condition,0,11,22,43
+Recombinant Herpes Zoster Vaccine (RHZV),60-year-old and above; or 18 to 59-year-old with certain medical condition,N.A.,38,75,150
+"Tetanus, reduced diphtheria and acellular pertussis (Tdap)",Pregnant women,0,N.A.,20,40
+Varicella (Chickenpox) (VAR),,0,11,23,45
