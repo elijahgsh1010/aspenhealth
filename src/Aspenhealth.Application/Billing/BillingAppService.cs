@@ -1,133 +1,151 @@
+using System.Globalization;
 using Aspenhealth.Application.Billing.Chas;
 using Aspenhealth.Application.Billing.HSG;
 using Aspenhealth.Application.Contract;
 using Aspenhealth.Application.Contract.Billing;
+using Aspenhealth.Application.Contract.Conditions;
 using Aspenhealth.Application.Contract.Visits;
 using Aspenhealth.Application.Medical;
+using Aspenhealth.Core.Exceptions;
+using Aspenhealth.Core.Settings;
+using Aspenhealth.Domain.Settings;
 using Aspenhealth.Domain.Shared;
 
 namespace Aspenhealth.Application.Billing;
 
 public class BillingAppService : ITransientDependency
 {
+    private const decimal ConsultationFee = 22m;
+
     // by right appservice should not be injected into another app service.
     private readonly MedicalAppService _medicalAppService;
-    
-    public BillingAppService(MedicalAppService medicalAppService)
+    private readonly ISettingProvider _settingProvider;
+
+    public BillingAppService(MedicalAppService medicalAppService, ISettingProvider settingProvider)
     {
         _medicalAppService = medicalAppService;
+        _settingProvider = settingProvider;
     }
 
     public virtual async Task<InvoiceDto> Calculate(CreateVisitDto input)
     {
         var invoice = await GenerateInvoice(input);
-        
-        var o = new HSGSubsidy(invoice);
-        
-        o.Subsidize();
+        var plans = new List<ISubsidyPlan>();
+
+        if (invoice.ChasTier != ChasTier.None)
+        {
+            plans.Add(new ChasSubsidy());
+
+            if (invoice.IsHSG && invoice.IsCDMP)
+            {
+                plans.Add(new HSGSubsidy());
+            }
+        }
+
+        var applied = ApplyBestPlan(invoice, plans);
+        ApplyMedisave(invoice, applied, input.MedisaveBalance);
 
         return invoice;
     }
 
     public virtual async Task<InvoiceDto> GenerateInvoice(CreateVisitDto input)
     {
-        var invoice = new InvoiceDto();
-        invoice.ChasCardTier = input.ChasCardTier;
-        invoice.ChasTier = input.ChasCardTier.ToChasTier();
-
-        var conceptIds = input.Diagnoses.Select(x => x.ConceptId);
-        var drugIds = input.Diagnoses.SelectMany(x => x.Prescriptions).Select(x => x.DrugId);
-
-        var filteredCondition = (await _medicalAppService.GetAllMedicalCondition())
-            .Where(x => conceptIds.Contains(x.ConceptId))
-            .GroupBy(x => x.Type)
-            .ToDictionary(x => x.Key, x => x.ToList());
-        
-        var drugDictionary = (await _medicalAppService.GetAllDrugs())
-            .Where(x => drugIds.Contains(x.Id))
-            .ToDictionary(x => x.Id, x => x);
-
-        foreach (var kvp in drugDictionary)
+        if (input.Diagnoses is not { Count: > 0 })
         {
-            var lineItem = new InvoiceLineItemDto()
-            {
-                Code = kvp.Value.Id.ToString(),
-                Description = kvp.Value.Medication,
-                Price = kvp.Value.UnitPrice,
-                Quantity = kvp.Value.Quantity,
-                LineType = LineTypeConsts.Drugs
-            };
-            
-            if (kvp.Value.Subsidy == LineTypeConsts.SDLDrug || kvp.Value.Subsidy == LineTypeConsts.MAFDrug)
-            {
-               lineItem.EligibleScheme = SubsidyScheme.Hsg;
-               lineItem.LineType = kvp.Value.Subsidy;
-            }
-
-            invoice.InvoiceLineItem.Add(lineItem);
+            throw new UserFriendlyException("At least one diagnosis is required.");
         }
 
-        if (filteredCondition.TryGetValue("Chronic", out var conditions) && conditions != null && conditions.Count > 0)
+        if (input.Age is not (>= 0 and <= 130))
         {
-            invoice.VisitType = VisitType.Chronic;
-            if (conditions.Any(x => x.IsCDMP))
+            throw new UserFriendlyException("A valid age is required.");
+        }
+
+        var birthYear = DateTime.Today.Year - input.Age.Value;
+
+        var invoice = new InvoiceDto();
+        invoice.ChasCardTier = input.ChasCardTier;
+        invoice.ChasTier = input.ChasCardTier.ToChasTier(birthYear);
+        invoice.IsHSG = input.IsHsg;
+        invoice.GstRate = decimal.Parse(await _settingProvider.GetOrNullAsync(AspenhealthSettings.GstRate));
+
+        var conditions = (await _medicalAppService.GetAllMedicalCondition()).ToDictionary(x => x.ConceptId);
+        var drugs = (await _medicalAppService.GetAllDrugs()).ToDictionary(x => (long)x.Id);
+
+        var cdmpDiagnoses = input.Diagnoses.Where(x => conditions[x.ConceptId].IsCDMP).ToList();
+        var cdmpConditionCount = cdmpDiagnoses.Select(x => x.ConceptId).Distinct().Count();
+
+        invoice.IsCDMP = cdmpConditionCount > 0;
+        invoice.VisitType = cdmpConditionCount switch
+        {
+            0 => VisitType.Acute,
+            1 when !cdmpDiagnoses.Any(x => x.HasComplication) => VisitType.Chronic,
+            _ => VisitType.Complex
+        };
+
+        invoice.InvoiceLineItem.Add(new InvoiceLineItemDto(LineTypeConsts.Consultation, LineTypeConsts.Consultation, ConsultationFee, 1)
+        {
+            EligibleScheme = input.Diagnoses.Aggregate(SubsidyScheme.None, (scheme, x) => scheme | EligibleSchemeFor(conditions[x.ConceptId]))
+        });
+
+        foreach (var diagnosis in input.Diagnoses)
+        {
+            var eligibleScheme = EligibleSchemeFor(conditions[diagnosis.ConceptId]);
+
+            foreach (var prescription in diagnosis.Prescriptions)
             {
-                invoice.IsCDMP = true;
-                invoice.InvoiceLineItem.Add(new InvoiceLineItemDto("Consultation", LineTypeConsts.Drugs, 22, 1)
+                var drug = drugs[prescription.DrugId];
+                var isListed = drug.Subsidy == LineTypeConsts.SDLDrug || drug.Subsidy == LineTypeConsts.MAFDrug;
+
+                invoice.InvoiceLineItem.Add(new InvoiceLineItemDto()
                 {
-                    EligibleScheme =  SubsidyScheme.Chas | SubsidyScheme.Hsg
+                    Code = drug.Id.ToString(),
+                    Description = drug.Medication,
+                    Price = drug.UnitPrice,
+                    Quantity = drug.Quantity,
+                    LineType = isListed ? drug.Subsidy : LineTypeConsts.Drugs,
+                    EligibleScheme = eligibleScheme
                 });
             }
         }
-        else
-        {
-            invoice.InvoiceLineItem.Add(new InvoiceLineItemDto("Consultation", "Consultation", 22, 1)
-            {
-                EligibleScheme =  SubsidyScheme.Chas
-            });
-        }
-        
-        return invoice;
-    }
-    
-    public virtual async Task<InvoiceDto> CalculateTest(CreateVisitDto input)
-    {
-        var invoice = await GenerateTestInvoice();
-        
-        var o = new ChasSubsidy(invoice);
-        
-        o.Subsidize();
 
         return invoice;
     }
-    
-    public virtual async Task<InvoiceDto> GenerateTestInvoice()
+
+    private static SubsidyScheme EligibleSchemeFor(MedicalConditionDto condition)
     {
-        return new InvoiceDto()
+        if (condition.IsCDMP) return SubsidyScheme.Chas | SubsidyScheme.Hsg;
+
+        return condition.Type.Equals("Acute", StringComparison.OrdinalIgnoreCase) ? SubsidyScheme.Chas : SubsidyScheme.None;
+    }
+
+    private static SubsidyResult ApplyBestPlan(InvoiceDto invoice, List<ISubsidyPlan> plans)
         {
-            InvoiceLineItem = new List<InvoiceLineItemDto>()
-            {
-                new InvoiceLineItemDto()
-                {
-                    Code = "Consultation",
-                    Description = "Consultation",
-                    Price = 22m,
-                    Quantity = 1,
-                    EligibleScheme = SubsidyScheme.Chas | SubsidyScheme.Hsg
-                },
-                new InvoiceLineItemDto()
-                {
-                    Code = "Ice",
-                    Description = "blood pressure",
-                    Price = 12m,
-                    Quantity = 1,
-                    EligibleScheme = SubsidyScheme.Chas | SubsidyScheme.Hsg
-                }
-            },
-            Total = 34,
-            ChasTier = ChasTier.Orange,
-            VisitType =  VisitType.Chronic,
-            NetPayable = 32
-        };
+        var subTotal = invoice.SubTotal.GetValueOrDefault();
+        var total = NumberUtils.RoundUp(subTotal * (1 + invoice.GstRate));
+
+        var best = plans.Select(x => x.Calculate(invoice)).MaxBy(x => x.Benefit) ?? SubsidyResult.None;
+
+        invoice.Total = total;
+        invoice.Tax = total - subTotal;
+        invoice.AppliedScheme = best.Scheme;
+        invoice.Discount = best.Subsidy;
+        invoice.GstAbsorbed = best.GstAbsorbed;
+        invoice.NetPayable = total - best.Benefit;
+
+        return best;
+    }
+
+    private static void ApplyMedisave(InvoiceDto invoice, SubsidyResult applied, decimal balance)
+    {
+        var nonCdmpSubTotal = invoice.InvoiceLineItem
+            .Where(x => !x.EligibleScheme.HasFlag(SubsidyScheme.Hsg))
+            .Sum(x => x.LineTotal.GetValueOrDefault());
+        var nonCdmpPayable = NumberUtils.RoundUp(nonCdmpSubTotal * (1 + invoice.GstRate)) - applied.NonCdmpSubsidy;
+        var cdmpPayable = Math.Max(0m, invoice.NetPayable.GetValueOrDefault() - nonCdmpPayable);
+
+        var deduction = MedisaveClaim.Deduction(cdmpPayable, balance, invoice.VisitType, invoice.IsHSG, DateTime.Today.Year);
+
+        invoice.MedisaveDeduction = deduction;
+        invoice.CashPayable = invoice.NetPayable - deduction;
     }
 }

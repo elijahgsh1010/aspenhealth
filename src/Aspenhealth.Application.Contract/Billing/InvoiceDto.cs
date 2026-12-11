@@ -33,7 +33,11 @@ public class InvoiceDto
     public decimal GstRate { get; set; }
     public decimal? Tax { get; set; }
     public decimal? Discount { get; set; }
+    public decimal? GstAbsorbed { get; set; }
     public decimal? NetPayable { get; set; }
+    public decimal? MedisaveDeduction { get; set; }
+    public decimal? CashPayable { get; set; }
+    public SubsidyScheme AppliedScheme { get; set; }
 }
 
 public class InvoiceLineItemDto
