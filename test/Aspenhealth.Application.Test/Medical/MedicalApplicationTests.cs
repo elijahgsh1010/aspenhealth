@@ -1,4 +1,5 @@
 using Aspenhealth.Application.Medical;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Xunit;
@@ -11,7 +12,8 @@ public class MedicalApplicationTest : IClassFixture<DbFixture>
     
     public MedicalApplicationTest(DbFixture dbFixture)
     {
-        _medicalAppService = dbFixture.ServiceProvider.GetRequiredService<MedicalAppService>();
+        // The real service, not the fixture's fake: these tests check the files the Host serves.
+        _medicalAppService = new MedicalAppService(dbFixture.ServiceProvider.GetRequiredService<IWebHostEnvironment>());
         
     }
 
@@ -34,6 +36,6 @@ public class MedicalApplicationTest : IClassFixture<DbFixture>
         var result = await _medicalAppService.GetAllDrugs();
 
         // assert
-        result.Count.ShouldBe(307);
+        result.Count.ShouldBe(298);
     }
 }

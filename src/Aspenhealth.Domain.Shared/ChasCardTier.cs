@@ -6,6 +6,7 @@ public enum ChasCardTier
     Green,
     Orange,
     Blue,
+    PublicAssistance,
 }
 
 public enum ChasTier
@@ -17,17 +18,20 @@ public enum ChasTier
     MerdekaGreen, 
     MerdekaOrangeBlue,
     PioneerGreen,      
-    PioneerOrangeBlue
+    PioneerOrangeBlue,
+    PublicAssistance
 }
 
 public static class ChasCardTierExtensions
 {
-    public static ChasTier ToChasTier(this ChasCardTier input, int age = 0)
+    public static ChasTier ToChasTier(this ChasCardTier input, int birthYear)
     {
+        if (input == ChasCardTier.PublicAssistance) return ChasTier.PublicAssistance;
+
         var hasOrangeOrBlue = input is ChasCardTier.Orange or ChasCardTier.Blue;
         
-        if(IsMerdeka(age)) return hasOrangeOrBlue ? ChasTier.PioneerOrangeBlue : ChasTier.PioneerGreen;
-        if(IsPioneer(age)) return hasOrangeOrBlue ? ChasTier.MerdekaOrangeBlue : ChasTier.MerdekaGreen;
+        if(IsPioneer(birthYear)) return hasOrangeOrBlue ? ChasTier.PioneerOrangeBlue : ChasTier.PioneerGreen;
+        if(IsMerdeka(birthYear)) return hasOrangeOrBlue ? ChasTier.MerdekaOrangeBlue : ChasTier.MerdekaGreen;
         
         return input switch
         {
@@ -38,19 +42,7 @@ public static class ChasCardTierExtensions
         };
     }
     
-    public static bool IsPioneer(int age)
-    {
-        int year = DateTime.Today.Year;
-        int birthYear = year - age;
-    
-        return birthYear <= 1949;
-    }
-    
-    public static bool IsMerdeka(int age)
-    {
-        int year = DateTime.Today.Year;
-        int birthYear = year - age;
+    public static bool IsPioneer(int birthYear) => birthYear <= 1949;
 
-        return birthYear is >= 1950 and <= 1959;
-    }
+    public static bool IsMerdeka(int birthYear) => birthYear is >= 1950 and <= 1959;
 }

@@ -65,7 +65,7 @@ public class DbFixture
             WebRootPath = Path.Combine(AppContext.BaseDirectory, "wwwroot")
         });
         builder.Services.AddTransient<BillingAppService>();
-        builder.Services.AddTransient<MedicalAppService>();
+        builder.Services.AddTransient<MedicalAppService, FakeMedicalAppService>();
         
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {

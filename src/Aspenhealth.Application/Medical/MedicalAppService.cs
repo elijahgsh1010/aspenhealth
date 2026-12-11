@@ -73,28 +73,38 @@ public class MedicalAppService : ITransientDependency
         
         var concepts = new List<MedicalConditionDto>();
 
-        using var reader = new StreamReader(fullPath);
-
-        await reader.ReadLineAsync();
-
-        while (!reader.EndOfStream)
+        using var parser = new TextFieldParser(fullPath)
         {
-            var line = await reader.ReadLineAsync();
-            if (string.IsNullOrWhiteSpace(line)) continue;
+            TextFieldType = FieldType.Delimited,
+            HasFieldsEnclosedInQuotes = true
+        };
+        parser.SetDelimiters(",");
 
-            var columns = line.Split(',');
+        // Skip header row
+        if (!parser.EndOfData)
+        {
+            parser.ReadFields();
+        }
 
-            if (columns.Length >= 5)
+        while (!parser.EndOfData)
+        {
+            var lineNumber = parser.LineNumber;
+            string[]? fields = parser.ReadFields();
+
+            // A skipped row would be billed as an unknown condition, so a bad file must fail loudly.
+            if (fields == null || fields.Length < 5)
             {
-                concepts.Add(new MedicalConditionDto
-                {
-                    ConceptId = long.Parse(columns[0].Trim()),
-                    FSN = columns[1].Trim(),
-                    USPreferredTerm = columns[2].Trim(),
-                    Type = columns[3].Trim(),
-                    IsCDMP = columns[4].Trim().Equals("Yes", StringComparison.OrdinalIgnoreCase)
-                });
+                throw new InvalidDataException($"{fullPath} line {lineNumber}: expected 5 columns.");
             }
+
+            concepts.Add(new MedicalConditionDto
+            {
+                ConceptId = long.Parse(fields[0].Trim(), CultureInfo.InvariantCulture),
+                FSN = fields[1].Trim(),
+                USPreferredTerm = fields[2].Trim(),
+                Type = fields[3].Trim(),
+                IsCDMP = fields[4].Trim().Equals("Yes", StringComparison.OrdinalIgnoreCase)
+            });
         }
 
         return concepts;

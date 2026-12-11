@@ -31,12 +31,9 @@
     </ItemGroup>
 
     <ItemGroup>
-      <None Remove="wwwroot\GPS_favourites.csv" />
-      <Content Include="wwwroot\GPS_favourites.csv">
-        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-      </Content>
-      <None Remove="wwwroot\sg-clinic-drug-prices.csv" />
-      <Content Include="wwwroot\sg-clinic-drug-prices.csv">
+      <!-- Link the files the Host serves, so tests cannot pass against different data. -->
+      <Content Include="..\..\src\Aspenhealth.Host\wwwroot\GPS_favourites.csv;..\..\src\Aspenhealth.Host\wwwroot\sg-clinic-drug-prices.csv">
+        <Link>wwwroot\%(Filename)%(Extension)</Link>
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </Content>
     </ItemGroup>
