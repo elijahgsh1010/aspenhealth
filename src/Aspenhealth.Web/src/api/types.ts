@@ -1,5 +1,11 @@
 // Mirrors the backend DTOs. The API serialises enums as numbers.
-export const ChasCardTier = { None: 1, Green: 2, Orange: 3, Blue: 4 } as const
+export const ChasCardTier = {
+  None: 1,
+  'CHAS Green': 2,
+  'CHAS Orange': 3,
+  'CHAS Blue': 4,
+  'Public Assistance': 5,
+} as const
 export type ChasCardTier = (typeof ChasCardTier)[keyof typeof ChasCardTier]
 
 export const DiagnosisType = { Acute: 1, Chronic: 2 } as const
@@ -13,6 +19,7 @@ export const chasTierLabels: Record<number, string> = {
   6: 'Merdeka Generation',
   7: 'Pioneer Generation',
   8: 'Pioneer Generation',
+  9: 'Public Assistance',
 }
 
 export const visitTypeLabels: Record<number, string> = {

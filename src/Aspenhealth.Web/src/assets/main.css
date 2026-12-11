@@ -127,3 +127,16 @@ button.link {
   font-weight: 700;
   white-space: nowrap;
 }
+
+/*
+ * Vuetify lets a menu grow to fit the longest option on screen, so its width jumps while scrolling.
+ * A zero width leaves the min-width Vuetify sets, which is the width of the field.
+ */
+.v-overlay__content:is(.v-select__content, .v-autocomplete__content) {
+  width: 0;
+}
+
+/* Long drug names wrap instead of being cut off. */
+:is(.v-select__content, .v-autocomplete__content) .v-list-item-title {
+  white-space: normal;
+}

@@ -109,7 +109,7 @@ async function submit() {
             />
           </label>
           <div class="field">
-            <label :for="chasId">CHAS card</label>
+            <label :for="chasId">Card</label>
             <v-select :id="chasId" v-model="patient.chasCardTier" :items="chasOptions" />
           </div>
           <label class="field">
