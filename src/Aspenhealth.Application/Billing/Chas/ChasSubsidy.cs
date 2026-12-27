@@ -32,6 +32,10 @@ public class ChasSubsidy : ISubsidyPlan
         { (ChasTier.PioneerOrangeBlue, VisitType.Complex), 135.00m }
     };
 
+    public bool IsApplicable(InvoiceDto invoice) =>
+        invoice.ChasTier != ChasTier.None
+        && invoice.InvoiceLineItem.Any(x => x.EligibleScheme != SubsidyScheme.None);
+
     public SubsidyResult Calculate(InvoiceDto invoice)
     {
         var eligible = invoice.InvoiceLineItem

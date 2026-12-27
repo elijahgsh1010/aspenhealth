@@ -178,4 +178,39 @@ describe('BillCalculatorView', () => {
 
     expect(wrapper.find('[data-testid=net-payable]').exists()).toBe(false)
   })
+
+  it('disables Healthier SG enrolment until the patient is 40', async () => {
+    stubApi()
+    const wrapper = mount(BillCalculatorView, { global: { plugins: [vuetify] } })
+    await flushPromises()
+    const hsg = wrapper.get('[name=hsg]')
+
+    expect(hsg.attributes('disabled')).toBeDefined()
+
+    await wrapper.get('[name=age]').setValue('39')
+    expect(hsg.attributes('disabled')).toBeDefined()
+
+    await wrapper.get('[name=age]').setValue('40')
+    expect(hsg.attributes('disabled')).toBeUndefined()
+  })
+
+  it('clears Healthier SG enrolment when age drops below 40', async () => {
+    stubApi()
+    const wrapper = mount(BillCalculatorView, { global: { plugins: [vuetify] } })
+    await flushPromises()
+
+    await wrapper.get('[name=age]').setValue('40')
+    await wrapper.get('[name=hsg]').setValue(true)
+    expect((wrapper.get('[name=hsg]').element as HTMLInputElement).checked).toBe(true)
+
+    await wrapper.get('[name=age]').setValue('39')
+    expect((wrapper.get('[name=hsg]').element as HTMLInputElement).checked).toBe(false)
+    expect(wrapper.get('[name=hsg]').attributes('disabled')).toBeDefined()
+
+    await wrapper.get('[name=age]').setValue('40')
+    await wrapper.get('[name=hsg]').setValue(true)
+    await wrapper.get('[name=age]').setValue('')
+    expect((wrapper.get('[name=hsg]').element as HTMLInputElement).checked).toBe(false)
+    expect(wrapper.get('[name=hsg]').attributes('disabled')).toBeDefined()
+  })
 })

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Aspenhealth.Application.Billing;
 using Aspenhealth.Application.Billing.Chas;
 using Aspenhealth.Application.Billing.HSG;
@@ -32,7 +33,7 @@ public class BillingApplicationTests : IClassFixture<DbFixture>
     // Diabetes (Chronic) Subsidy: Covers the rest of the chronic charges up to the $80.00 Simple Chronic visit cap
     // total payable $25
     [Fact]
-    public async Task Should_Calculate_For_Simple_Chronic_Blue_With_Acute_Visit()
+    public void Should_Calculate_For_Simple_Chronic_Blue_With_Acute_Visit()
     {
         // arrange
         var chronic = SubsidyScheme.Chas | SubsidyScheme.Hsg;
@@ -50,21 +51,14 @@ public class BillingApplicationTests : IClassFixture<DbFixture>
                 new("Flu meds", LineTypeConsts.Drugs, 20m, 1) { EligibleScheme = acute }
             }
         };
-        var billing = new FixedInvoiceBillingAppService(invoice);
-
         // act
-        var result = await billing.Calculate(new CreateVisitDto());
+        var result = InvoiceSettlement.Apply(invoice);
 
         // assert
         result.Total.ShouldBe(105m);
         result.AppliedScheme.ShouldBe(SubsidyScheme.Chas);
         result.Discount.ShouldBe(80m);
         result.NetPayable.ShouldBe(25m);
-    }
-
-    private class FixedInvoiceBillingAppService(InvoiceDto invoice) : BillingAppService(null!, null!)
-    {
-        public override Task<InvoiceDto> GenerateInvoice(CreateVisitDto input) => Task.FromResult(invoice);
     }
 
     [Fact]
@@ -108,7 +102,7 @@ public class BillingApplicationTests : IClassFixture<DbFixture>
         // arrange
         var visit = new CreateVisitDto()
         {
-            Age = 30,
+            Age = 40,
             ChasCardTier = ChasCardTier.Orange,
             IsHsg = true,
             Diagnoses = new List<CreateDiagnosisDto>()
@@ -151,7 +145,7 @@ public class BillingApplicationTests : IClassFixture<DbFixture>
 
     private static CreateVisitDto Visit(ChasCardTier card, bool isHsg, params CreateDiagnosisDto[] diagnoses) => new()
     {
-        Age = 30,
+        Age = 40,
         ChasCardTier = card,
         IsHsg = isHsg,
         Diagnoses = diagnoses.ToList()
@@ -438,5 +432,54 @@ public class BillingApplicationTests : IClassFixture<DbFixture>
         await Should.ThrowAsync<UserFriendlyException>(() => _billingAppService.Calculate(missing));
     }
 
-    
+    [Fact]
+    public async Task Should_Reject_Healthier_Sg_Enrolment_Below_Age_40()
+    {
+        var visit = Visit(ChasCardTier.Blue, true, Diagnosis(Cold));
+        visit.Age = 39;
+
+        var error = await Should.ThrowAsync<UserFriendlyException>(() => _billingAppService.Calculate(visit));
+        error.Message.ShouldContain("age 40");
+    }
+
+    [Fact]
+    public async Task Should_Allow_Healthier_Sg_Enrolment_From_Age_40()
+    {
+        var visit = Visit(ChasCardTier.Blue, true, Diagnosis(Cold));
+        visit.Age = 40;
+
+        var result = await _billingAppService.Calculate(visit);
+
+        result.InvoiceLineItem.ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    public async Task Should_Allow_A_Visit_Below_Age_40_When_Not_Enrolled_In_Healthier_Sg()
+    {
+        var visit = Visit(ChasCardTier.Blue, false, Diagnosis(Cold));
+        visit.Age = 39;
+
+        var result = await _billingAppService.Calculate(visit);
+
+        result.InvoiceLineItem.ShouldNotBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(39, true, false)]
+    [InlineData(40, true, true)]
+    [InlineData(39, false, true)]
+    public void CreateVisitDto_Validates_Healthier_Sg_Against_Age(int age, bool isHsg, bool expectedValid)
+    {
+        var visit = new CreateVisitDto
+        {
+            Age = age,
+            IsHsg = isHsg,
+            Diagnoses = [Diagnosis(Cold)]
+        };
+        var results = new List<ValidationResult>();
+
+        var valid = Validator.TryValidateObject(visit, new ValidationContext(visit), results, validateAllProperties: true);
+
+        valid.ShouldBe(expectedValid);
+    }
 }
