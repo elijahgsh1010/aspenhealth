@@ -75,12 +75,16 @@ public static class InvoiceSettlement
             .ToList();
         var nonCdmpSubTotal = nonCdmp.Sum(x => x.LineTotal.GetValueOrDefault());
         var lineBenefit = nonCdmp.Sum(x => x.Discount.GetValueOrDefault() + x.GstAbsorbed.GetValueOrDefault());
-        var nonCdmpPayable = NumberUtils.RoundUp(nonCdmpSubTotal * (1 + invoice.GstRate)) - applied.NonCdmpSubsidy - lineBenefit;
-        var cdmpPayable = Math.Max(0m, invoice.NetPayable.GetValueOrDefault() - nonCdmpPayable);
+        // Half-cent vaccine GST slices can make the non-CDMP remainder -0.01; treat that as fully paid.
+        var nonCdmpPayable = Math.Max(0m,
+            NumberUtils.RoundUp(nonCdmpSubTotal * (1 + invoice.GstRate)) - applied.NonCdmpSubsidy - lineBenefit);
+        var netPayable = Math.Max(0m, invoice.NetPayable.GetValueOrDefault());
+        var cdmpPayable = Math.Clamp(netPayable - nonCdmpPayable, 0m, netPayable);
 
         var deduction = MedisaveClaim.Deduction(cdmpPayable, balance, invoice.VisitType, invoice.IsHSG, DateTime.Today.Year);
+        deduction = Math.Clamp(deduction, 0m, netPayable);
 
         invoice.MedisaveDeduction = deduction;
-        invoice.CashPayable = invoice.NetPayable - deduction;
+        invoice.CashPayable = netPayable - deduction;
     }
 }
