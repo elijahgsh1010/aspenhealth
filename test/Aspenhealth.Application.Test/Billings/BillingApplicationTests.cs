@@ -32,7 +32,7 @@ public class BillingApplicationTests : IClassFixture<DbFixture>
     // Diabetes (Chronic) Subsidy: Covers the rest of the chronic charges up to the $80.00 Simple Chronic visit cap
     // total payable $25
     [Fact]
-    public async Task Should_Calculate_For_Simple_Chronic_Blue_With_Acute_Visit()
+    public void Should_Calculate_For_Simple_Chronic_Blue_With_Acute_Visit()
     {
         // arrange
         var chronic = SubsidyScheme.Chas | SubsidyScheme.Hsg;
@@ -50,21 +50,14 @@ public class BillingApplicationTests : IClassFixture<DbFixture>
                 new("Flu meds", LineTypeConsts.Drugs, 20m, 1) { EligibleScheme = acute }
             }
         };
-        var billing = new FixedInvoiceBillingAppService(invoice);
-
         // act
-        var result = await billing.Calculate(new CreateVisitDto());
+        var result = InvoiceSettlement.Apply(invoice);
 
         // assert
         result.Total.ShouldBe(105m);
         result.AppliedScheme.ShouldBe(SubsidyScheme.Chas);
         result.Discount.ShouldBe(80m);
         result.NetPayable.ShouldBe(25m);
-    }
-
-    private class FixedInvoiceBillingAppService(InvoiceDto invoice) : BillingAppService(null!, null!)
-    {
-        public override Task<InvoiceDto> GenerateInvoice(CreateVisitDto input) => Task.FromResult(invoice);
     }
 
     [Fact]

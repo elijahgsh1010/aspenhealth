@@ -4,6 +4,8 @@ namespace Aspenhealth.Application.Contract.Billing;
 
 public interface ISubsidyPlan
 {
+    bool IsApplicable(InvoiceDto invoice);
+
     SubsidyResult Calculate(InvoiceDto invoice);
 }
 

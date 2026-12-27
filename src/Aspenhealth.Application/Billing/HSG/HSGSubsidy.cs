@@ -16,6 +16,12 @@ public class HSGSubsidy : ISubsidyPlan
         { ChasTier.PioneerOrangeBlue, new(90m,135m,0.875m,0.875m) },
     };
 
+    public bool IsApplicable(InvoiceDto invoice) =>
+        invoice.IsHSG
+        && invoice.IsCDMP
+        && invoice.ChasTier != ChasTier.None
+        && invoice.InvoiceLineItem.Any(x => x.EligibleScheme != SubsidyScheme.None);
+
     public SubsidyResult Calculate(InvoiceDto invoice)
     {
         var subsidyRate = SubsidyMap.GetValueOrDefault(invoice.ChasTier, new HsgSubsidyRate());
