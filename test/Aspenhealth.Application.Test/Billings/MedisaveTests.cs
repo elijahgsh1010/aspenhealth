@@ -27,7 +27,7 @@ public class MedisaveTests : IClassFixture<DbFixture>
     private static CreateVisitDto Visit(ChasCardTier card, bool isHsg, decimal balance,
         params CreateDiagnosisDto[] diagnoses) => new()
     {
-        Age = 30,
+        Age = 40,
         ChasCardTier = card,
         IsHsg = isHsg,
         MedisaveBalance = balance,

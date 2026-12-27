@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Aspenhealth.Application.Billing;
 using Aspenhealth.Application.Billing.Chas;
 using Aspenhealth.Application.Billing.HSG;
@@ -101,7 +102,7 @@ public class BillingApplicationTests : IClassFixture<DbFixture>
         // arrange
         var visit = new CreateVisitDto()
         {
-            Age = 30,
+            Age = 40,
             ChasCardTier = ChasCardTier.Orange,
             IsHsg = true,
             Diagnoses = new List<CreateDiagnosisDto>()
@@ -144,7 +145,7 @@ public class BillingApplicationTests : IClassFixture<DbFixture>
 
     private static CreateVisitDto Visit(ChasCardTier card, bool isHsg, params CreateDiagnosisDto[] diagnoses) => new()
     {
-        Age = 30,
+        Age = 40,
         ChasCardTier = card,
         IsHsg = isHsg,
         Diagnoses = diagnoses.ToList()
@@ -431,5 +432,54 @@ public class BillingApplicationTests : IClassFixture<DbFixture>
         await Should.ThrowAsync<UserFriendlyException>(() => _billingAppService.Calculate(missing));
     }
 
-    
+    [Fact]
+    public async Task Should_Reject_Healthier_Sg_Enrolment_Below_Age_40()
+    {
+        var visit = Visit(ChasCardTier.Blue, true, Diagnosis(Cold));
+        visit.Age = 39;
+
+        var error = await Should.ThrowAsync<UserFriendlyException>(() => _billingAppService.Calculate(visit));
+        error.Message.ShouldContain("age 40");
+    }
+
+    [Fact]
+    public async Task Should_Allow_Healthier_Sg_Enrolment_From_Age_40()
+    {
+        var visit = Visit(ChasCardTier.Blue, true, Diagnosis(Cold));
+        visit.Age = 40;
+
+        var result = await _billingAppService.Calculate(visit);
+
+        result.InvoiceLineItem.ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    public async Task Should_Allow_A_Visit_Below_Age_40_When_Not_Enrolled_In_Healthier_Sg()
+    {
+        var visit = Visit(ChasCardTier.Blue, false, Diagnosis(Cold));
+        visit.Age = 39;
+
+        var result = await _billingAppService.Calculate(visit);
+
+        result.InvoiceLineItem.ShouldNotBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(39, true, false)]
+    [InlineData(40, true, true)]
+    [InlineData(39, false, true)]
+    public void CreateVisitDto_Validates_Healthier_Sg_Against_Age(int age, bool isHsg, bool expectedValid)
+    {
+        var visit = new CreateVisitDto
+        {
+            Age = age,
+            IsHsg = isHsg,
+            Diagnoses = [Diagnosis(Cold)]
+        };
+        var results = new List<ValidationResult>();
+
+        var valid = Validator.TryValidateObject(visit, new ValidationContext(visit), results, validateAllProperties: true);
+
+        valid.ShouldBe(expectedValid);
+    }
 }

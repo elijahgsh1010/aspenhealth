@@ -72,6 +72,15 @@ const hasItems = computed(() => diagnoses.value.length > 0 || vaccinations.value
 
 const needsGender = computed(() => vaccinations.value.length > 0 && !patient.gender)
 
+const hsgEligible = computed(() => patient.age !== '' && Number(patient.age) >= 40)
+
+watch(
+  () => patient.age,
+  () => {
+    if (!hsgEligible.value) patient.isHsg = false
+  },
+)
+
 const addDiagnosis = (condition: MedicalCondition) =>
   diagnoses.value.push({ condition, hasComplication: false, drugs: [] })
 
@@ -156,7 +165,7 @@ async function submit() {
             />
           </label>
           <label class="check">
-            <input v-model="patient.isHsg" name="hsg" type="checkbox" />
+            <input v-model="patient.isHsg" name="hsg" type="checkbox" :disabled="!hsgEligible" />
             Enrolled in Healthier SG
           </label>
         </div>

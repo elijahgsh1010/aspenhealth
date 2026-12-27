@@ -40,6 +40,11 @@ public class BillingAppService : ITransientDependency
             throw new UserFriendlyException("The patient's gender is required for a vaccination.");
         }
 
+        if (input.IsHsg && input.Age < CreateVisitDto.HealthierSgMinimumAge)
+        {
+            throw new UserFriendlyException("Healthier SG enrolment is only available from age 40.");
+        }
+
         var birthYear = DateTime.Today.Year - input.Age.Value;
 
         var invoice = new InvoiceDto();

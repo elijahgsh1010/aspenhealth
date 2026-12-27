@@ -18,8 +18,15 @@ public class BillingController : ControllerBase
     }
 
     [HttpPost("calculate")]
-    public Task<InvoiceDto> Calculate(CreateVisitDto input)
+    public async Task<ActionResult<InvoiceDto>> Calculate(CreateVisitDto input)
     {
-        return _billingAppService.Calculate(input);
+        try
+        {
+            return await _billingAppService.Calculate(input);
+        }
+        catch (UserFriendlyException ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 }
